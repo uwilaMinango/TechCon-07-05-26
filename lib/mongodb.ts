@@ -2,11 +2,6 @@ import mongoose, { Connection } from 'mongoose';
 
 const MONGODB_URI = process.env.MONGODB_URI as string;
 
-// crash early if the connection string is missing
-if (!MONGODB_URI) {
-  throw new Error('Please define the MONGODB_URI environment variable inside .env.local');
-}
-
 interface MongooseCache {
   conn: Connection | null;
   promise: Promise<typeof mongoose> | null;
@@ -28,6 +23,11 @@ async function connectDB(): Promise<Connection> {
   // already connected, just return it
   if (cached.conn) {
     return cached.conn;
+  }
+
+  // validate that MONGODB_URI is defined before attempting connection
+  if (!MONGODB_URI) {
+    throw new Error('Please define the MONGODB_URI environment variable inside .env.local');
   }
 
   // if two requests come in at the same time, don't open two connections —
