@@ -19,6 +19,13 @@ if (!global.mongooseCache) {
 
 const cached: MongooseCache = global.mongooseCache;
 
+const mongoOptions = {
+  bufferCommands: false,
+  maxPoolSize: 10,
+  minPoolSize: 2,
+  authSource: 'admin',
+};
+
 async function connectDB(): Promise<Connection> {
   // already connected, just return it
   if (cached.conn) {
@@ -34,23 +41,14 @@ async function connectDB(): Promise<Connection> {
   // just wait for the one that's already in progress
   if (!cached.promise) {
     cached.promise = mongoose
-        .connect(MONGODB_URI, {
-          bufferCommands: false,
-          maxPoolSize: 10,
-          minPoolSize: 2,
-        })
+        .connect(MONGODB_URI, mongoOptions)
         .catch(async (err: Error & { code?: string }) => {
           // If SRV DNS lookup fails, try connecting without SRV
           if (err?.code === 'ECONNREFUSED' && MONGODB_URI.includes('mongodb+srv')) {
             console.warn('SRV DNS lookup failed, attempting direct connection...');
             const directURI = MONGODB_URI.replace('mongodb+srv://', 'mongodb://');
             cached.promise = null;
-            return mongoose.connect(directURI, {
-              bufferCommands: false,
-              maxPoolSize: 10,
-              minPoolSize: 2,
-              authSource: 'admin',
-            });
+            return mongoose.connect(directURI, mongoOptions);
           }
           // clear the failed promise so the next call can try again
           cached.promise = null;

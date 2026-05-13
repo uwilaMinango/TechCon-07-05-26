@@ -73,17 +73,14 @@ export async function GET(
     // Handle database connection errors
     if (error instanceof Error && error.message.includes('connect')) {
       return NextResponse.json<ErrorResponse>(
-        { message: 'Database connection failed', error: error.message },
+        { message: 'Database connection failed' },
         { status: 503 }
       );
     }
 
     // Handle other errors
     return NextResponse.json<ErrorResponse>(
-      {
-        message: 'Failed to fetch event',
-        error: error instanceof Error ? error.message : 'Unknown error occurred',
-      },
+      { message: 'Failed to fetch event' },
       { status: 500 }
     );
   }
