@@ -2,11 +2,6 @@ import mongoose, { Connection } from 'mongoose';
 
 const MONGODB_URI = process.env.MONGODB_URI as string;
 
-// crash early if the connection string is missing
-if (!MONGODB_URI) {
-  throw new Error('Please define the MONGODB_URI environment variable inside .env.local');
-}
-
 interface MongooseCache {
   conn: Connection | null;
   promise: Promise<typeof mongoose> | null;
@@ -22,12 +17,17 @@ if (!global.mongooseCache) {
   global.mongooseCache = { conn: null, promise: null };
 }
 
-let cached: MongooseCache = global.mongooseCache;
+const cached: MongooseCache = global.mongooseCache;
 
 async function connectDB(): Promise<Connection> {
   // already connected, just return it
   if (cached.conn) {
     return cached.conn;
+  }
+
+  // validate that MONGODB_URI is defined before attempting connection
+  if (!MONGODB_URI) {
+    throw new Error('Please define the MONGODB_URI environment variable inside .env.local');
   }
 
   // if two requests come in at the same time, don't open two connections —
@@ -39,7 +39,19 @@ async function connectDB(): Promise<Connection> {
           maxPoolSize: 10,
           minPoolSize: 2,
         })
-        .catch((err) => {
+        .catch(async (err: Error & { code?: string }) => {
+          // If SRV DNS lookup fails, try connecting without SRV
+          if (err?.code === 'ECONNREFUSED' && MONGODB_URI.includes('mongodb+srv')) {
+            console.warn('SRV DNS lookup failed, attempting direct connection...');
+            const directURI = MONGODB_URI.replace('mongodb+srv://', 'mongodb://');
+            cached.promise = null;
+            return mongoose.connect(directURI, {
+              bufferCommands: false,
+              maxPoolSize: 10,
+              minPoolSize: 2,
+              authSource: 'admin',
+            });
+          }
           // clear the failed promise so the next call can try again
           cached.promise = null;
           throw err;
